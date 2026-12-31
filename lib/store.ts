@@ -1,3 +1,4 @@
+import type { Preference } from "./language";
 import type { Account } from "./otp";
 const db = new Promise<IDBDatabase>((resolve, reject) => {
   const req = indexedDB.open("auto2fa", 1);
@@ -31,9 +32,11 @@ export async function accounts(): Promise<Account[]> {
   );
   return JSON.parse(new TextDecoder().decode(plain));
 }
-export async function change(fn: (rows: Account[]) => Account[]) {
+export async function change(
+  fn: (rows: Account[]) => Account[] | Promise<Account[]>,
+) {
   await navigator.locks.request("auto2fa-write", async () => {
-    const next = fn(await accounts());
+    const next = await fn(await accounts());
     let key = await read("key");
     if (!key) {
       key = await crypto.subtle.generateKey(
@@ -51,4 +54,12 @@ export async function change(fn: (rows: Account[]) => Account[]) {
     );
     await put("accounts", { iv, body });
   });
+}
+
+export async function readLanguage(): Promise<Preference> {
+  const preference = await read("language");
+  return preference === "en" || preference === "zh-CN" ? preference : "auto";
+}
+export function saveLanguage(language: Preference) {
+  return put("language", language);
 }

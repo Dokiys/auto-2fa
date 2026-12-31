@@ -23,6 +23,8 @@ try {
   p.on("pageerror", (e) => console.log("error", e.message));
   p.on("dialog", (d) => d.accept());
   await p.goto(origin + "/options.html");
+  await p.locator("#language").selectOption("zh-CN");
+  await p.getByText("预览导入", { exact: true }).waitFor();
   const uri =
     "otpauth://totp/Example:Alice?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&issuer=Example";
   const btn = (name) => p.getByRole("button", { name, exact: true });

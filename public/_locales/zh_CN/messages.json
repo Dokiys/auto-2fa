@@ -1,0 +1,6 @@
+{
+  "extensionName": { "message": "Auto 2FA" },
+  "extensionDescription": {
+    "message": "在本地生成 TOTP 动态验证码。在已授权的 HTTPS 网站上，点击验证码输入框，选择账号即可填入。"
+  }
+}

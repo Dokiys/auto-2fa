@@ -11,7 +11,8 @@ const mf = dir + "/manifest.json";
 const manifest = JSON.parse(fs.readFileSync(mf));
 assert(!manifest.host_permissions);
 // Pre-grant only a synthetic test host in this temporary copy.
-const discovery = process.env.DISCOVERY === "1";
+const discovery =
+  process.argv.includes("--discovery") || process.env.DISCOVERY === "1";
 manifest.host_permissions = [
   discovery ? "https://*/*" : "https://sample.test/*",
 ];
@@ -30,6 +31,8 @@ try {
   p.on("pageerror", (e) => console.log("error", e.message));
   p.on("dialog", (d) => d.accept());
   await p.goto(origin + "/options.html");
+  await p.locator("#language").selectOption("zh-CN");
+  await p.getByText("预览导入", { exact: true }).waitFor();
   const uri =
     "otpauth://totp/Example:Alice?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&issuer=Example";
   const btn = (name) => p.getByRole("button", { name, exact: true });
@@ -99,11 +102,11 @@ try {
   await btn("预览导入").click();
   await save();
   console.log("single import ok");
-  async function choose(split = false, index = 0) {
+  async function choose(split = false, index = 0, firstVisit = false) {
     await site.bringToFront();
     await site.waitForTimeout(250);
     const el = site.locator("input").nth(split ? 1 : 0);
-    if (split) await el.click();
+    if (split || firstVisit) await el.click();
     else await el.focus();
     await site.waitForTimeout(200);
     assert.equal(await el.inputValue(), "");
@@ -181,7 +184,7 @@ try {
     await p.goto(origin + "/options.html");
     await p.locator(".card.row").first().getByText("未绑定网站").waitFor();
     await site.reload();
-    await choose();
+    await choose(false, 0, true);
     await p.goto(origin + "/options.html");
     const first = p.locator(".card.row").first();
     await first.getByText("https://other.test").waitFor();
@@ -189,7 +192,7 @@ try {
     await site.reload();
     await choose();
     await site.goto("https://third.test/login");
-    await choose();
+    await choose(false, 0, true);
     await p.reload();
     await p
       .locator(".card.row")
@@ -261,9 +264,20 @@ try {
     assert.equal(await site.locator("html > div").count(), 0);
     console.log("unbound site ok");
     await p.bringToFront();
+    // Exercise the disclosed fallback used if a browser has no file picker.
+    await p.addInitScript(() => {
+      window.showSaveFilePicker = undefined;
+    });
+    await p.reload();
     const dl = p.waitForEvent("download");
     await btn("导出标准备份").click();
-    const file = await (await dl).path();
+    await p.getByText(/下载目录/).waitFor();
+    assert(await btn("导出明文").isDisabled());
+    await p.getByRole("checkbox").check();
+    await btn("导出明文").click();
+    const download = await dl;
+    assert.match(download.suggestedFilename(), /^auto-2fa-plaintext-/);
+    const file = await download.path();
     const lines = fs.readFileSync(file, "utf8").trim().split("\n");
     assert.equal(lines.length, 2);
     assert(!lines.join("").includes("sample.test"));

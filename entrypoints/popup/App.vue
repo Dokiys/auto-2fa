@@ -1,6 +1,7 @@
 <script setup lang="ts">
+import { t } from "../../lib/ui";
 import { ref, computed, onMounted } from "vue";
-import { allHttps, discoveryEnabled, syncSites } from "../../lib/sites";
+import SiteAccess from "../../components/SiteAccess.vue";
 import AccountList from "../../components/AccountList.vue";
 import { accounts } from "../../lib/store";
 import { type Account, code } from "../../lib/otp";
@@ -10,20 +11,6 @@ const rows = ref<Account[]>([]),
   site = ref(""),
   query = ref(""),
   note = ref("");
-const discovery = ref(false);
-async function enable() {
-  try {
-    if (!(await chrome.permissions.request({ origins: [allHttps] }))) {
-      note.value = "未开启，可在编辑中绑定网站。";
-      return;
-    }
-    await syncSites(await accounts());
-    discovery.value = true;
-    note.value = "已开启新网站识别。请核对域名后再选择账号。";
-  } catch {
-    note.value = "无法开启，请检查网站权限。";
-  }
-}
 const filtered = computed(() =>
   rows.value.filter((a) =>
     (a.issuer + " " + a.name).toLowerCase().includes(query.value.toLowerCase()),
@@ -51,11 +38,10 @@ onMounted(async () => {
     if (current?.url?.startsWith("https://"))
       site.value = new URL(current.url).origin;
     rows.value = await accounts();
-    discovery.value = await discoveryEnabled();
     await tick();
     setInterval(tick, 100);
   } catch {
-    note.value = "读取账号失败，请检查扩展存储。";
+    note.value = t("readFailed");
   }
 });
 function manage(add = false) {
@@ -71,7 +57,7 @@ async function scan() {
       .sendMessage({ type: "scan", site: site.value })
       .catch(() => false))
   )
-    note.value = "无法截取此页面，请在管理页上传二维码。";
+    note.value = t("scanFailed");
 }
 function editAccount(id: string) {
   chrome.tabs.create({
@@ -86,9 +72,9 @@ async function copy(a: Account) {
   toast.value = "";
   try {
     await navigator.clipboard.writeText(await code(a));
-    toast.value = "已复制验证码";
+    toast.value = t("copied");
   } catch {
-    toast.value = "复制失败，请检查剪贴板权限";
+    toast.value = t("copyFailed");
   }
   window.clearTimeout(dismiss);
   dismiss = window.setTimeout(() => {
@@ -100,22 +86,19 @@ async function copy(a: Account) {
   <main class="w-[364px] p-5">
     <header>
       <h1>Auto 2FA</h1>
-      <button @click="scan">扫码</button
-      ><button class="primary" @click="manage(true)">＋ 添加</button>
+      <button @click="scan">{{ t("scan") }}</button><button
+        class="primary"
+        @click="manage(true)"
+      >
+        ＋ {{ t("add") }}
+      </button>
     </header>
-    <input v-if="rows.length" v-model="query" placeholder="搜索服务商或账号" />
+    <input v-if="rows.length" v-model="query" :placeholder="t('searchShort')" />
     <p v-if="site && rows.length" class="mb-2 break-all">{{ site }}</p>
-    <div v-if="!discovery && rows.some((a) => !a.sites.length)" class="card">
-      <button @click="enable">开启新网站识别</button>
-      <p class="mt-2">
-        允许访问 HTTPS 网站。无匹配时可选择未绑定账号，选中后绑定并填充。
-      </p>
-    </div>
+    <SiteAccess :rows="rows" compact />
     <div v-if="note" class="notice" role="status">{{ note }}</div>
     <div v-if="!filtered.length" class="card text-center">
-      {{
-        rows.length ? "没有匹配的账号" : "添加账号或导入标准备份，开始使用。"
-      }}
+      {{ rows.length ? t("noMatches") : t("start") }}
     </div>
     <AccountList
       v-model="rows"
@@ -129,13 +112,14 @@ async function copy(a: Account) {
       <div class="flex-1 min-w-0">
         <button
           class="copy-area"
-          :aria-label="'复制 ' + a.name + ' 的验证码'"
-          title="点击复制验证码"
+          :aria-label="t('copyFor', a.name)"
+          :title="t('copyTitle')"
           @click="copy(a)"
         ></button>
         <div class="pr-9">
-          <b>{{ a.issuer || a.name }}</b
-          ><small v-if="a.issuer"> · {{ a.name }}</small>
+          <b>{{ a.issuer || a.name }}</b><small v-if="a.issuer">
+            · {{ a.name }}</small
+          >
         </div>
         <div class="font-mono text-[25px] tracking-wider text-emerald-800">
           {{ codes[a.id]?.replace(/(.{3,4})(.{3,4})$/, "$1 $2") }}
@@ -143,7 +127,7 @@ async function copy(a: Account) {
         <div
           class="h-1 mt-2 rounded-full overflow-hidden bg-slate-100"
           role="progressbar"
-          aria-label="验证码剩余时间"
+          :aria-label="t('remaining')"
           :aria-valuenow="Math.round(100 * (1 - (now % a.period) / a.period))"
         >
           <div
@@ -162,8 +146,9 @@ async function copy(a: Account) {
     </AccountList>
     <div v-if="toast" role="status" class="copy-toast">{{ toast }}</div>
     <footer class="row justify-between">
-      <small>共 {{ rows.length }} 个账号</small
-      ><button @click="manage(false)">管理与备份</button>
+      <small>{{
+        rows.length === 1 ? t("oneAccount") : t("accountCount", rows.length)
+      }}</small><button @click="manage(false)">{{ t("manage") }}</button>
     </footer>
   </main>
 </template>

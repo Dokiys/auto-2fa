@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from "../lib/ui";
 import { ref, nextTick, onMounted, onBeforeUnmount } from "vue";
 import QRCode from "qrcode";
 import { serialize, type Account } from "../lib/otp";
@@ -63,21 +64,21 @@ defineExpose({ open });
   >
     <section>
       <div class="row justify-between">
-        <h2 id="qr-heading" class="mb-0!">账号二维码</h2>
-        <button type="button" aria-label="关闭二维码" @click="dialog?.close()">
+        <h2 id="qr-heading" class="mb-0!">{{ t("qrHeading") }}</h2>
+        <button
+          type="button"
+          :aria-label="t('closeQR')"
+          @click="dialog?.close()"
+        >
           ✕
         </button>
       </div>
       <p class="mt-2 break-all">{{ label }}</p>
-      <p v-if="failed" class="notice">无法生成二维码，请检查账号内容或长度。</p>
+      <p v-if="failed" class="notice">{{ t("qrFailed") }}</p>
       <template v-else>
-        <canvas
-          v-if="label"
-          ref="canvas"
-          aria-label="供验证器扫描的账号二维码"
-        ></canvas>
+        <canvas v-if="label" ref="canvas" :aria-label="t('qrCanvas')"></canvas>
         <p class="text-amber-900! bg-amber-50 p-3 rounded-lg">
-          二维码包含长期密钥。仅用可信的验证器扫描，请勿分享或截图。
+          {{ t("qrWarning") }}
         </p>
       </template>
     </section>

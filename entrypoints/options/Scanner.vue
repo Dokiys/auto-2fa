@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from "../../lib/ui";
 import { ref, onMounted, onUnmounted } from "vue";
 import jsQR from "jsqr";
 const emit = defineEmits<{
@@ -24,7 +25,7 @@ function scan(x = 0, y = 0, w = 0, h = 0) {
   const data = ctx.getImageData(0, 0, canvas.width, canvas.height);
   const qr = jsQR(data.data, data.width, data.height);
   if (!qr?.data.toLowerCase().startsWith("otpauth://totp/")) {
-    tip.value = "未识别到 TOTP 二维码，请重新框选或更换图片。";
+    tip.value = t("qrNotFound");
     return;
   }
   src.value = "";
@@ -91,7 +92,7 @@ onMounted(async () => {
     if (data) {
       src.value = data.image;
       emit("site", data.site);
-    } else emit("error", "截图已失效，请重新扫码。");
+    } else emit("error", t("scanExpired"));
   }
 });
 </script>
@@ -102,7 +103,8 @@ onMounted(async () => {
     @drop.prevent="file($event.dataTransfer?.files[0])"
   >
     <label class="btn inline-block"
-      >选择二维码图片<input
+      >{{ t("upload")
+      }}<input
         style="display: none"
         type="file"
         accept="image/*"
@@ -111,25 +113,26 @@ onMounted(async () => {
           ($event.target as HTMLInputElement).value = '';
         "
     /></label>
-    <p class="mt-2">也可以在这里拖入或粘贴图片</p>
+    <p class="mt-2">{{ t("drop") }}</p>
     <div
       v-if="src"
       class="fixed inset-0 bg-slate-900/95 z-10 text-white p-5 overflow-auto"
     >
       <div class="row justify-center mb-4">
-        拖动框选二维码 <button @click="scan()">识别整张图片</button
-        ><button
+        {{ t("crop") }}
+        <button @click="scan()">{{ t("wholeImage") }}</button><button
           @click="
             src = '';
             tip = '';
           "
         >
-          取消
+          {{ t("cancel") }}
         </button>
       </div>
       <div class="relative inline-block">
         <img
           ref="img"
+          :alt="t('scanPreview')"
           :src="src"
           draggable="false"
           class="max-h-[75vh] cursor-crosshair touch-none"
@@ -139,7 +142,7 @@ onMounted(async () => {
               scan();
             }
           "
-          @error="tip = '无法读取图片'"
+          @error="tip = t('imageFailed')"
           @pointerdown="begin"
           @pointermove="move"
           @pointerup="end"

@@ -1,25 +1,37 @@
-import { syncSites, allHttps, discoveryEnabled } from "../lib/sites";
-import { accounts, change } from "../lib/store";
+import { syncSites, canFill } from "../lib/sites";
+import { resolveLanguage } from "../lib/language";
+import { accounts, change, readLanguage } from "../lib/store";
 import { code } from "../lib/otp";
 export default defineBackground(() => {
   // Restore dynamically registered scripts when Chrome reloads the extension.
   const restore = () => {
-    void accounts()
-      .then(syncSites)
-      .catch(() => {});
+    void syncSites().catch(() => {});
   };
   chrome.runtime.onInstalled.addListener(restore);
   chrome.runtime.onStartup.addListener(restore);
   chrome.permissions.onAdded.addListener((p) => {
-    if (p.origins?.includes(allHttps)) restore();
+    if (p.origins?.length) restore();
+  });
+  // Only an open menu keeps a port. Revocation dismisses visible account
+  // labels without enumerating browsing history or messaging unrelated tabs.
+  const menus = new Set<chrome.runtime.Port>();
+  chrome.runtime.onConnect.addListener((port) => {
+    if (port.name !== "choices" || port.sender?.id !== chrome.runtime.id)
+      return;
+    menus.add(port);
+    port.onDisconnect.addListener(() => menus.delete(port));
   });
   chrome.permissions.onRemoved.addListener((p) => {
-    if (p.origins?.includes(allHttps)) restore();
+    if (!p.origins?.length) return;
+    for (const port of menus) port.disconnect();
+    menus.clear();
+    restore();
   });
   let capture: { image: string; site: string; token: string } | undefined;
   chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     async function handle() {
-      if (sender.id !== chrome.runtime.id) return null;
+      if (sender.id !== chrome.runtime.id || !msg || typeof msg !== "object")
+        return null;
       if (sender.url?.startsWith(chrome.runtime.getURL(""))) {
         if (msg.type === "scan") {
           const token = crypto.randomUUID();
@@ -40,50 +52,69 @@ export default defineBackground(() => {
         }
         return null;
       }
-      if (sender.frameId !== 0 || !sender.origin?.startsWith("https://"))
-        return null;
       const site = sender.origin;
-      if (!sender.url || new URL(sender.url).origin !== site) return null;
+      const tabId = sender.tab?.id;
+      if (
+        sender.frameId !== 0 ||
+        tabId === undefined ||
+        !site?.startsWith("https://") ||
+        !sender.url ||
+        new URL(sender.url).origin !== site ||
+        (msg.type !== "list" && msg.type !== "fill") ||
+        !(await canFill(site, tabId))
+      )
+        return null;
       const all = await accounts();
       const bound = all.filter((a) => a.sites.includes(site));
+      const first = bound.length === 0;
       if (msg.type === "list") {
-        const first = !bound.length;
-        const rows =
-          first && (await discoveryEnabled())
-            ? all.filter((a) => a.sites.length === 0)
-            : bound;
-        return rows.map(({ id, name, issuer, digits }) => ({
-          id,
-          name,
-          issuer,
-          digits,
-          first,
-        }));
-      }
-      if (msg.type === "fill") {
-        const a = bound.find((a) => a.id === msg.id);
-        if (a) return code(a);
-        if (!msg.first || bound.length || !(await discoveryEnabled()))
+        const language = resolveLanguage(
+          await readLanguage(),
+          chrome.i18n.getUILanguage(),
+        );
+        if (
+          (first && msg.allowNew !== true) ||
+          !(await canFill(site, tabId, first))
+        )
           return null;
-        // Recheck both conditions inside the write lock: another tab may have bound the account.
-        const selected = all.find((a) => a.id === msg.id && !a.sites.length);
-        if (!selected) return null;
-        const value = await code(selected);
-        await change((latest) => {
-          const row = latest.find((a) => a.id === selected.id);
-          if (
-            !row ||
-            row.sites.length ||
-            row.secret !== selected.secret ||
-            latest.some((a) => a.sites.includes(site))
-          )
-            throw Error("候选已变化");
-          row.sites = [site];
-          return latest;
-        });
-        return value;
+        const rows = first ? all.filter((a) => !a.sites.length) : bound;
+        return {
+          language,
+          rows: rows.map(({ id, name, issuer, digits }) => ({
+            id,
+            name,
+            issuer,
+            digits,
+            first,
+          })),
+        };
       }
-      return null;
+      if (typeof msg.id !== "string" || msg.first !== first) return null;
+      if (!first) {
+        const row = bound.find((a) => a.id === msg.id);
+        if (!row) return null;
+        const value = await code(row);
+        return (await canFill(site, tabId)) ? value : null;
+      }
+      const selected = all.find((a) => a.id === msg.id && !a.sites.length);
+      if (!selected || !(await canFill(site, tabId, true))) return null;
+      const value = await code(selected);
+      // Concurrent tabs can bind this account or revoke discovery while waiting.
+      await change(async (latest) => {
+        const row = latest.find((a) => a.id === selected.id);
+        if (
+          !row ||
+          row.sites.length ||
+          row.secret !== selected.secret ||
+          latest.some((a) => a.sites.includes(site)) ||
+          !(await canFill(site, tabId, true))
+        )
+          throw Error("Selection expired");
+        row.sites = [site];
+        return latest;
+      });
+      restore();
+      return (await canFill(site, tabId, true)) ? value : null;
     }
     handle().then(reply, () => reply(null));
     return true;

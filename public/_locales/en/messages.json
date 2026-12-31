@@ -1,0 +1,6 @@
+{
+  "extensionName": { "message": "Auto 2FA" },
+  "extensionDescription": {
+    "message": "Generate TOTP codes locally. Click a verification field and choose an account to fill your code on an approved HTTPS site."
+  }
+}

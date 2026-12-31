@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from "../lib/ui";
 import { onMounted, onBeforeUnmount, ref, nextTick } from "vue";
 import { accounts, change } from "../lib/store";
 import type { Account } from "../lib/otp";
@@ -159,7 +160,7 @@ async function finish(commit = false) {
     await change((all) => reorder(all, id!, target!));
     channel.postMessage("order");
   } catch {
-    emit("error", "未能保存排序，请重试。");
+    emit("error", t("orderFailed"));
     rows.value = await accounts();
   }
 }
@@ -209,8 +210,8 @@ onBeforeUnmount(() => {
         <button
           type="button"
           class="qr-icon"
-          :aria-label="'显示二维码 ' + a.name"
-          title="显示账号二维码"
+          :aria-label="t('showQR', a.name)"
+          :title="t('qrTitle')"
           @click.stop="qr?.open(a)"
         >
           <svg
@@ -232,7 +233,7 @@ onBeforeUnmount(() => {
         <span
           v-if="!disabled && items.length > 1"
           class="grip"
-          title="拖动排序"
+          :title="t('drag')"
           aria-hidden="true"
         >
           <svg width="16" height="20" viewBox="0 0 16 20" fill="currentColor">
@@ -244,8 +245,8 @@ onBeforeUnmount(() => {
         </span>
         <button
           class="edit-icon"
-          aria-label="编辑"
-          :title="'编辑 ' + a.name"
+          :aria-label="t('edit')"
+          :title="t('editName', a.name)"
           @click.stop="emit('edit', a)"
         >
           <svg

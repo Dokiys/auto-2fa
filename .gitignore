@@ -3,3 +3,7 @@ node_modules
 .wxt
 .DS_Store
 *.log
+
+# Default plaintext backup names, including exports from 1.0.x
+auto-2fa-plaintext-*.txt
+auto-2fa-????-??-??.txt
