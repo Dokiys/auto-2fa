@@ -70,3 +70,4 @@ Chrome 本地 TOTP 验证器。点击插件弹窗中的账号卡片复制当前�
 - 先执行 `pnpm exec playwright install chromium --no-shell` 和 `pnpm build`，再执行 `pnpm test:browser`。测试使用临时 Chrome 配置、模拟站点与公开测试密钥，覆盖双语界面、备份、权限撤销、填充、拖动排序和工具栏。
 - `pnpm zip` 构建 `.output/Auto-2FA-版本号.zip`。用 Python 3.9 或更高版本运行 `python3 scripts/verify-release.py` 核对文件、清单、权限与语言包。
 - 将 `package.json` 的版本更新并提交，推送对应标签，例如 `v1.1.0`。每次推送标签都会触发 [GitHub Actions](.github/workflows/release.yml) 检查类型、运行单元测试、构建并校验 ZIP。通过后，工作流将 ZIP 和 SHA-256 校验文件上传到该标签的 GitHub Release。Chrome 网上应用店需要单独提交。
+- 已有标签需要补发时，在 **Actions → Release Chrome extension → Run workflow** 中选择 `main`，输入已有标签名。工作流从该标签检出代码，并更新同一 Release 下的同名文件。首次引入工作流时，建议先推送主分支，再单独推送标签。

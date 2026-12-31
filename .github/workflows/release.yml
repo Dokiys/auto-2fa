@@ -1,14 +1,24 @@
 name: Release Chrome extension
+run-name: Release Auto 2FA ${{ inputs.tag || github.ref_name }}
 
 on:
   push:
     tags: ["**"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing Git tag to build and publish (e.g. v1.1.0)
+        required: true
+        type: string
+
+env:
+  RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
 
 permissions:
   contents: read
 
 concurrency:
-  group: release-${{ github.ref }}
+  group: release-${{ inputs.tag || github.ref_name }}
   cancel-in-progress: false
 
 jobs:
@@ -17,8 +27,12 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
+      - name: Validate the requested tag
+        if: github.event_name == 'workflow_dispatch'
+        run: git check-ref-format "refs/tags/$RELEASE_TAG"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.sha }}
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -65,8 +79,8 @@ jobs:
             exit 1
           fi
           sha256sum "$zip" > "$zip.sha256"
-          if gh release view -- "$GITHUB_REF_NAME" > /dev/null 2>&1; then
-            gh release upload --clobber -- "$GITHUB_REF_NAME" "$zip" "$zip.sha256"
+          if gh release view -- "$RELEASE_TAG" > /dev/null 2>&1; then
+            gh release upload --clobber -- "$RELEASE_TAG" "$zip" "$zip.sha256"
           else
             cat > notes.md <<'NOTES'
           ### 本地安装
@@ -75,6 +89,6 @@ jobs:
           ### Local installation
           Download `Auto-2FA-*.zip` from Assets and extract it to a permanent folder. Enable Developer mode at `chrome://extensions/`, click **Load unpacked**, and select the folder containing `manifest.json`. For updates, replace the files in the same folder and reload the existing extension.
           NOTES
-            gh release create --verify-tag --title "Auto 2FA $GITHUB_REF_NAME" \
-              --notes-file notes.md -- "$GITHUB_REF_NAME" "$zip" "$zip.sha256"
+            gh release create --verify-tag --title "Auto 2FA $RELEASE_TAG" \
+              --notes-file notes.md -- "$RELEASE_TAG" "$zip" "$zip.sha256"
           fi
