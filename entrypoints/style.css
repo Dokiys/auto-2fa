@@ -1,0 +1,104 @@
+@import "tailwindcss";
+:root {
+  font:
+    14px/1.55 system-ui,
+    sans-serif;
+  background: #f4f7f7;
+  color: #172f3b;
+}
+header,
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+header {
+  margin-bottom: 18px;
+}
+h1 {
+  font-size: 21px;
+  font-weight: 750;
+  letter-spacing: -0.6px;
+  margin-right: auto;
+}
+h1:before {
+  content: "";
+  display: inline-block;
+  vertical-align: -7px;
+  width: 32px;
+  height: 32px;
+  margin-right: 8px;
+  background: center/contain no-repeat url("/lock.svg");
+}
+h2 {
+  font-size: 16px;
+  font-weight: 650;
+  margin-bottom: 12px;
+}
+button,
+.btn {
+  background: #fff;
+  color: #155948;
+  font-weight: 550;
+  border-radius: 9px;
+  padding: 7px 12px;
+  border: 1px solid #d5e1e1;
+  cursor: pointer;
+}
+button:hover,
+.btn:hover {
+  background: #e4f4ee;
+}
+.primary {
+  background: #096951;
+  color: white;
+  border-color: #096951;
+}
+.primary:hover {
+  background: #064736;
+}
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.card {
+  background: white;
+  border: 1px solid #dde6e7;
+  border-radius: 15px;
+  padding: 17px;
+  margin: 10px 0;
+  box-shadow: 0 2px 3px #16384c05;
+  overflow-wrap: anywhere;
+}
+input,
+textarea,
+select {
+  display: block;
+  width: 100%;
+  background: white;
+  border: 1px solid #cddadb;
+  padding: 9px;
+  border-radius: 8px;
+  margin: 5px 0 10px;
+}
+input:focus,
+textarea:focus,
+select:focus {
+  outline: 2px solid #1f917a;
+}
+small,
+p {
+  color: #566d77;
+  font-size: 13px;
+}
+.notice {
+  background: #fff3da;
+  color: #794600;
+  padding: 10px;
+  border-radius: 8px;
+  margin: 10px auto;
+  position: sticky;
+  top: 6px;
+  z-index: 2;
+}
